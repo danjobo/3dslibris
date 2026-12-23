@@ -237,7 +237,26 @@ BookmarkMenu::BookmarkMenu(App *_app)
 
 BookmarkMenu::~BookmarkMenu() {}
 
+std::string BookmarkMenu::FooterHint() const {
+  if (next_filter_ == color_filter_)
+    return std::string(); // no highlights
+  if (next_filter_ < 0)
+    return "Y:show all";
+  return color_filter_ < 0 ? "Y:filter by color" : "Y:next color";
+}
+
 void BookmarkMenu::HandleInput(const FrameInput &input) {
+  if ((input.keys_down & KEY_Y) && current_book_) {
+    if (next_filter_ == color_filter_)
+      return; // no highlights to filter
+    color_filter_ = next_filter_;
+    refiltering_ = true;
+    Init();
+    refiltering_ = false;
+    DisableInitialReleaseWait();
+    SetDirty();
+    return;
+  }
   if ((input.keys_down & KEY_X) && current_book_) {
     std::vector<Book *> books(1, current_book_);
     const readwise_export::Result result = readwise_export::ExportBooks(books);
@@ -309,7 +328,22 @@ void AppendBookmarkEntries(Book *book, Text *text,
   }
 }
 
-void AppendHighlightEntries(Book *book, Text *text,
+// Which highlight colors the book's live highlights use.
+void CollectHighlightColors(Book *book,
+                            bool present[highlight_color_utils::kCount]) {
+  for (int c = 0; c < (int)highlight_color_utils::kCount; c++)
+    present[c] = false;
+  if (!book->SupportsAnnotations())
+    return;
+  const std::vector<Annotation> &annotations = book->GetAnnotations();
+  for (size_t i = 0; i < annotations.size(); i++) {
+    if (annotations[i].IsLiveHighlight())
+      present[highlight_color_utils::Clamp(annotations[i].color)] = true;
+  }
+}
+
+// color_filter -1 lists every highlight, otherwise only that color's.
+void AppendHighlightEntries(Book *book, Text *text, int color_filter,
                             std::vector<ListEntry> *entries) {
   if (!book->SupportsAnnotations())
     return;
@@ -319,6 +353,9 @@ void AppendHighlightEntries(Book *book, Text *text,
   for (size_t i = 0; i < annotations.size(); i++) {
     const Annotation &a = annotations[i];
     if (!a.IsLiveHighlight())
+      continue;
+    if (color_filter >= 0 &&
+        highlight_color_utils::Clamp(a.color) != color_filter)
       continue;
     const int resolved = book->GetAnnotationPage(a.id);
     int page = resolved >= 0 ? resolved : (int)a.page_hint;
@@ -359,14 +396,32 @@ void AppendHighlightEntries(Book *book, Text *text,
 void BookmarkMenu::BuildEntries(Book *book, Text *text,
                                 std::vector<std::string> &labels,
                                 std::vector<u16> &pages) {
+  if (!refiltering_)
+    color_filter_ = -1;
   SetHeaderTitle(kBookmarkMenuTitle);
+  next_filter_ = color_filter_;
   if (!book)
     return;
 
+  bool present[highlight_color_utils::kCount];
+  CollectHighlightColors(book, present);
+  if (color_filter_ >= 0 && !present[color_filter_])
+    color_filter_ = -1;
+  next_filter_ = highlight_color_utils::NextFilter(color_filter_, present);
+
   std::vector<ListEntry> entries;
-  AppendBookmarkEntries(book, text, &entries);
-  AppendHighlightEntries(book, text, &entries);
+  if (color_filter_ < 0)
+    AppendBookmarkEntries(book, text, &entries);
+  AppendHighlightEntries(book, text, color_filter_, &entries);
   std::stable_sort(entries.begin(), entries.end(), EntryLess);
+
+  if (color_filter_ >= 0) {
+    char title[64];
+    snprintf(title, sizeof(title), "%s highlights (%u)",
+             highlight_color_utils::Name((uint8_t)color_filter_),
+             (unsigned)entries.size());
+    SetHeaderTitle(title);
+  }
 
   labels.reserve(entries.size());
   pages.reserve(entries.size());

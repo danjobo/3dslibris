@@ -40,6 +40,16 @@ inline uint8_t Step(uint8_t color, int step) {
   return (uint8_t)next;
 }
 
+// Steps a list filter: -1 (everything), then each color with present[c]
+// set, in palette order, then back to -1.
+inline int NextFilter(int filter, const bool present[kCount]) {
+  for (int c = filter < 0 ? 0 : filter + 1; c < (int)kCount; c++) {
+    if (present[c])
+      return c;
+  }
+  return -1;
+}
+
 // Tint behind glyphs (RGB565): soft on light/sepia backgrounds, muted on
 // dark ones so light text stays readable.
 inline uint16_t Tint(uint8_t color, bool dark_theme) {

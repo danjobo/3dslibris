@@ -44,6 +44,8 @@ protected:
                             std::vector<std::string> &labels,
                             std::vector<u16> &pages) = 0;
   virtual bool ResolveTargetPage(u16 index, u16 *page_out);
+  // Extra text after "Pg n/m" at the bottom (e.g. a key hint); empty for none.
+  virtual std::string FooterHint() const { return std::string(); }
   // The book the menu is for, before Init() has stored it.
   Book *ContextBook() const { return context_.GetCurrentBook(); }
 

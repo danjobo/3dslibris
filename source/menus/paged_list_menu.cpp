@@ -206,8 +206,12 @@ void PagedListMenu::Draw() {
   char label[32];
   u16 total_pages = page_sizes.empty() ? GetPageCount() : (u16)page_sizes.size();
   snprintf(label, sizeof(label), "Pg %d/%d", GetCurrentPage(), total_pages);
+  std::string footer = label;
+  const std::string hint = FooterHint();
+  if (!hint.empty())
+    footer += "   " + hint;
   ts->SetPen(6, 282);
-  ts->PrintString(label);
+  ts->PrintString(footer.c_str());
 
   LayoutFooterButtons();
   if (page > 0)

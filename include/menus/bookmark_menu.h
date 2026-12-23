@@ -21,12 +21,21 @@ public:
   BookmarkMenu(class App *app);
   ~BookmarkMenu();
 
-  // X exports this book's highlights to a Readwise CSV; everything else is
-  // the regular list handling.
+  // X exports this book's highlights to a Readwise CSV; Y steps the color
+  // filter (all, then each highlight color the book uses).
   void HandleInput(const FrameInput &input) override;
+
+protected:
+  std::string FooterHint() const override;
 
 private:
   void BuildEntries(class Book *book, class Text *text,
                     std::vector<std::string> &labels,
                     std::vector<u16> &pages) override;
+
+  // -1 lists everything; a highlight_color_utils color lists only highlights
+  // of that color. Back to -1 each time the list is opened.
+  int color_filter_ = -1;
+  bool refiltering_ = false; // Init() is rebuilding for a filter change
+  int next_filter_ = -1; // what Y switches to; == color_filter_: nothing
 };
