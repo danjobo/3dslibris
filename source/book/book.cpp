@@ -727,6 +727,12 @@ void Book::ResetReadingPaceEstimate() {
   reading_pace_ = reading_pace_utils::PaceState();
 }
 
+void Book::RestartReadingPace() {
+  reading_pace_utils::Restart(&reading_pace_, position, (int)GetPageCount(),
+                              (u32)osGetTime());
+  saved_ms_per_page_ = 0;
+}
+
 u16 Book::GetLibraryPageCount() {
   if (!IsAsyncReflowOpenPending()) {
     const u16 live = GetPageCount();

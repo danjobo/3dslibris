@@ -4,6 +4,8 @@
 
 namespace settings {
 
+// Pages: GENERAL 0 (main), 1 (style), 2 (extras). BOOK 0 (main),
+// 1 (layout, when the book has one), 2 (reader: reflowable books only).
 struct PrefsPageContext {
   bool from_book;
   int page;
@@ -29,5 +31,10 @@ unsigned char ExtraPrefsButtonCount();
 int ExtraPrefsButtonForSlot(unsigned char slot);
 unsigned char BookPrefsPage2ButtonCount(bool fixed_layout);
 int BookPrefsPage2ButtonForSlot(bool fixed_layout, unsigned char slot);
+// BOOK page 2: the reader page (status bar, time-remaining reset). Only
+// reflowable books have it.
+bool BookHasReaderPrefsPage(bool fixed_layout);
+unsigned char BookReaderPrefsButtonCount();
+int BookReaderPrefsButtonForSlot(unsigned char slot);
 
 } // namespace settings

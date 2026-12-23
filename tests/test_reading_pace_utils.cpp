@@ -125,6 +125,26 @@ void TestSeedGivesImmediateEstimate() {
                  (int)s.ms_per_page, 60000);
 }
 
+void TestRestartForgetsSkimmedPages() {
+  PaceState s;
+  uint32_t now = 100000;
+  // Skimming past front matter at a second a page builds a far-too-fast pace.
+  int page = ReadForward(&s, 0, 20, 1000, &now);
+  test::ExpectTrue("skimming produced an estimate",
+                   reading_pace_utils::HasEstimate(s));
+
+  reading_pace_utils::Restart(&s, page, kPages, now);
+  test::ExpectFalse("restart drops the estimate",
+                    reading_pace_utils::HasEstimate(s));
+  test::ExpectEq("restart keeps the reader's page as the frontier", s.frontier,
+                 page);
+
+  // The first page after the restart is timed from the restart itself.
+  ReadForward(&s, page, 3, 45000, &now);
+  test::ExpectEq("three samples after three turns", s.samples, 3);
+  test::ExpectEq("pace reflects only real reading", (int)s.ms_per_page, 45000);
+}
+
 } // namespace
 
 int main() {
@@ -134,5 +154,6 @@ int main() {
   TestRepaginationResetsFrontier();
   TestSampleBounds();
   TestSeedGivesImmediateEstimate();
+  TestRestartForgetsSkimmedPages();
   return 0;
 }

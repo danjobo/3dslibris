@@ -77,6 +77,11 @@ static const int kFixedLayoutBookPrefsPage2Buttons[] = {
     PREFS_BUTTON_LIBRARY_VIEW,
 };
 
+static const int kBookReaderPrefsButtons[] = {
+    PREFS_BUTTON_STATUS_BAR,
+    PREFS_BUTTON_RESET_READING_PACE,
+};
+
 } // namespace
 
 unsigned char PrefsPageButtonCount(const PrefsPageContext &context) {
@@ -88,6 +93,8 @@ unsigned char PrefsPageButtonCount(const PrefsPageContext &context) {
     return ExtraPrefsButtonCount();
   if (context.from_book && context.page == 1)
     return BookPrefsPage2ButtonCount(context.fixed_layout);
+  if (context.from_book && context.page == 2)
+    return BookReaderPrefsButtonCount();
   return VisiblePrefsButtonCount(context.from_book,
                                  context.include_line_wrap_fix);
 }
@@ -100,6 +107,8 @@ int PrefsPageButtonForSlot(const PrefsPageContext &context,
     return ExtraPrefsButtonForSlot(slot);
   if (context.from_book && context.page == 1)
     return BookPrefsPage2ButtonForSlot(context.fixed_layout, slot);
+  if (context.from_book && context.page == 2)
+    return BookReaderPrefsButtonForSlot(slot);
   return PrefsButtonForVisibleSlot(context.from_book,
                                    context.include_line_wrap_fix, slot);
 }
@@ -143,6 +152,17 @@ unsigned char BookPrefsPage2ButtonCount(bool fixed_layout) {
 int BookPrefsPage2ButtonForSlot(bool fixed_layout, unsigned char slot) {
   return fixed_layout ? kFixedLayoutBookPrefsPage2Buttons[slot]
                       : kReflowBookPrefsPage2Buttons[slot];
+}
+
+bool BookHasReaderPrefsPage(bool fixed_layout) { return !fixed_layout; }
+
+unsigned char BookReaderPrefsButtonCount() {
+  return (unsigned char)(sizeof(kBookReaderPrefsButtons) /
+                         sizeof(kBookReaderPrefsButtons[0]));
+}
+
+int BookReaderPrefsButtonForSlot(unsigned char slot) {
+  return kBookReaderPrefsButtons[slot];
 }
 
 } // namespace settings

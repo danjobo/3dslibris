@@ -390,6 +390,9 @@ public:
   void SetPage(u16 index);
   void SetPosition(int pos);
   void ResetReadingPaceEstimate();
+  //! Forgets the learned pace, including the one remembered from earlier
+  //! sessions, and starts learning again from the current page.
+  void RestartReadingPace();
   bool HasReadingPaceEstimate() const;
   int EstimateRemainingBookMinutes() const;
   //! For the library: the live page count and pace while the book is open,

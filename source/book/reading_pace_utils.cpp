@@ -54,6 +54,15 @@ void Seed(PaceState *state, uint32_t ms_per_page) {
     state->samples = kMinSamples;
 }
 
+void Restart(PaceState *state, int page, int page_count, uint32_t now_ms) {
+  if (!state)
+    return;
+  *state = PaceState();
+  state->frontier = page;
+  state->frontier_page_count = page_count;
+  state->arrived_ms = now_ms;
+}
+
 int RemainingMinutes(const PaceState &state, int remaining_pages) {
   if (remaining_pages <= 0)
     return 0;

@@ -46,6 +46,12 @@ bool HasEstimate(const PaceState &state);
 // counts as an established estimate; new pages keep refining it.
 void Seed(PaceState *state, uint32_t ms_per_page);
 
+// Forgets the pace and every sample (a "reset time remaining" request, e.g.
+// after skimming past front matter, which records misleadingly fast pages).
+// The reader's current page becomes the frontier and its clock starts now,
+// so reading on from here produces the first new samples.
+void Restart(PaceState *state, int page, int page_count, uint32_t now_ms);
+
 // Minutes to read remaining_pages at the estimated pace (at least 1), 0 when
 // nothing remains, -1 without an estimate.
 int RemainingMinutes(const PaceState &state, int remaining_pages);

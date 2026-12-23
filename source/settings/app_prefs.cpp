@@ -165,6 +165,21 @@ static bool CurrentBookHasExtraPrefsPage(Book *book, bool is_book_ctx) {
          (book->UsesTextLayoutSettings() || book->IsFixedLayout());
 }
 
+static bool CurrentBookHasReaderPrefsPage(Book *book, bool is_book_ctx) {
+  return is_book_ctx && book && book->UsesTextLayoutSettings() &&
+         settings::BookHasReaderPrefsPage(book->IsFixedLayout());
+}
+
+// Where the BOOK footer's page button goes from `page`: through the pages
+// the book has (0, then 1 and 2 when present), then back to the first.
+static int NextBookPrefsPage(int page, bool has_layout, bool has_reader) {
+  if (page == 0 && has_layout)
+    return 1;
+  if (page < 2 && has_reader)
+    return 2;
+  return 0;
+}
+
 static void ToggleFixedLayoutReadingDirection(Prefs *prefs) {
   if (!prefs)
     return;
@@ -301,6 +316,8 @@ void SettingsController::ShowSettingsView(bool from_book) {
   PrefsRefreshButton(PREFS_BUTTON_INDEX);
   PrefsRefreshButton(PREFS_BUTTON_BOOKMARKS);
   PrefsRefreshButton(PREFS_BUTTON_CHARACTERS);
+  PrefsRefreshButton(PREFS_BUTTON_STATUS_BAR);
+  PrefsRefreshButton(PREFS_BUTTON_RESET_READING_PACE);
   PrefsRefreshButton(PREFS_BUTTON_CLEAR_CACHE);
   PrefsRefreshButton(PREFS_BUTTON_EXPORT_HIGHLIGHTS);
   PrefsRefreshButton(PREFS_BUTTON_SYNC_DEVICES);
@@ -343,7 +360,8 @@ void SettingsController::PrefsInit() {
       "circle pad pages", "library sort", "book information", "index", "bookmarks & notes",
       "reset settings",
       "clear cache",        "publisher indent", "publisher spacing",
-      "Readwise", "sync with another 3DS", "publisher sides", "mentions"};
+      "Readwise", "sync with another 3DS", "publisher sides", "mentions",
+      "status bar", "reset time remaining"};
 
   for (int i = 0; i < PREFS_BUTTON_COUNT; i++) {
     app_.prefsButtons[i].Init(app_.ts.get());
@@ -399,6 +417,8 @@ void SettingsController::PrefsDraw() {
   PrefsRefreshButton(PREFS_BUTTON_INDEX);
   PrefsRefreshButton(PREFS_BUTTON_BOOKMARKS);
   PrefsRefreshButton(PREFS_BUTTON_CHARACTERS);
+  PrefsRefreshButton(PREFS_BUTTON_STATUS_BAR);
+  PrefsRefreshButton(PREFS_BUTTON_RESET_READING_PACE);
   PrefsRefreshButton(PREFS_BUTTON_LIBRARY_SORT);
   PrefsRefreshButton(PREFS_BUTTON_PUBLISHER_TEXT_INDENT);
   PrefsRefreshButton(PREFS_BUTTON_PUBLISHER_BLOCK_MARGINS);
@@ -427,7 +447,14 @@ void SettingsController::PrefsDraw() {
     button_prefs_library_.Resize(screen_layout::kFooterMidW, screen_layout::kFooterButtonH);
     button_prefs_library_.Draw(ts->screenright);
     if (has_submenu) {
-      button_prefs_page_nav_.Label(prefs_general_page_ == 0 ? "next" : "prev");
+      const int next_page = NextBookPrefsPage(
+          prefs_general_page_, has_submenu,
+          CurrentBookHasReaderPrefsPage(app_.GetCurrentBook(), book_ctx));
+      // With three pages the last one wraps to the first.
+      button_prefs_page_nav_.Label(
+          next_page > prefs_general_page_
+              ? "next"
+              : (prefs_general_page_ == 2 ? "first" : "prev"));
       button_prefs_page_nav_.Move(screen_layout::kFooterRightX, screen_layout::kFooterY);
       button_prefs_page_nav_.Draw(ts->screenright);
     }
@@ -531,6 +558,8 @@ void SettingsController::PrefsHandleEvent(const FrameInput &input) {
   const bool book_ctx = app_.IsBookSettingsContext();
   const bool has_submenu =
       !book_ctx || CurrentBookHasExtraPrefsPage(app_.GetCurrentBook(), book_ctx);
+  const bool has_reader_page =
+      CurrentBookHasReaderPrefsPage(app_.GetCurrentBook(), book_ctx);
 
   if (go_to_page_dialog_.IsOpen()) {
     if (keys & KEY_A) {
@@ -589,6 +618,8 @@ void SettingsController::PrefsHandleEvent(const FrameInput &input) {
       app_.MarkPrefsDirty();
     } else if (!book_ctx && prefs_general_page_ == 2) {
       GoToPrefsPage(0);
+    } else if (book_ctx && prefs_general_page_ == 2) {
+      GoToPrefsPage(has_submenu ? 1 : 0);
     } else if (prefs_general_page_ == 1 && has_submenu) {
       GoToPrefsPage(0);
     }
@@ -600,6 +631,8 @@ void SettingsController::PrefsHandleEvent(const FrameInput &input) {
       GoToPrefsPage(2);
     } else if (book_ctx && prefs_general_page_ == 0 && has_submenu) {
       GoToPrefsPage(1);
+    } else if (book_ctx && prefs_general_page_ == 1 && has_reader_page) {
+      GoToPrefsPage(2);
     }
   } else if (selected_button == PREFS_BUTTON_FONTSIZE &&
              (keys & up_keys)) {
@@ -671,7 +704,9 @@ void SettingsController::PrefsHandleTouch(const FrameInput &input) {
 
   if (book_ctx_touch && has_submenu &&
       enclosesWithSlack(button_prefs_page_nav_, footerX, footerY)) {
-    GoToPrefsPage(prefs_general_page_ == 0 ? 1 : 0);
+    GoToPrefsPage(NextBookPrefsPage(
+        prefs_general_page_, has_submenu,
+        CurrentBookHasReaderPrefsPage(app_.GetCurrentBook(), book_ctx_touch)));
     return;
   }
   if (!book_ctx_touch &&
@@ -1084,6 +1119,20 @@ void SettingsController::PrefsRefreshButton(int index) {
                                 : std::string("(open selected book)"));
     }
     break;
+  case PREFS_BUTTON_STATUS_BAR:
+    app_.prefsButtons[PREFS_BUTTON_STATUS_BAR].SetLabel2(
+        app_.prefs->hide_status_bar ? std::string("hidden")
+                                    : std::string("shown"));
+    break;
+  case PREFS_BUTTON_RESET_READING_PACE:
+    if (is_book_ctx && book && book->HasReadingPaceEstimate()) {
+      app_.prefsButtons[PREFS_BUTTON_RESET_READING_PACE].SetLabel2(
+          std::string("relearn my pace from here >"));
+    } else {
+      app_.prefsButtons[PREFS_BUTTON_RESET_READING_PACE].SetLabel2(
+          std::string("learning your pace..."));
+    }
+    break;
   case PREFS_BUTTON_RESET_DEFAULTS:
     app_.prefsButtons[PREFS_BUTTON_RESET_DEFAULTS].SetLabel2(std::string("restore defaults >"));
     break;
@@ -1362,6 +1411,26 @@ void SettingsController::PrefsHandlePress() {
       PrefsRefreshButton(PREFS_BUTTON_INDEX);
       app_.MarkPrefsDirty();
     }
+    return;
+  }
+
+  if (selected_button == PREFS_BUTTON_STATUS_BAR) {
+    app_.prefs->hide_status_bar =
+        settings::ToggleSetting(app_.prefs->hide_status_bar);
+    PrefsRefreshButton(PREFS_BUTTON_STATUS_BAR);
+    app_.prefs->RequestWrite();
+    app_.RequestStatusRedraw();
+    app_.MarkPrefsDirty();
+    return;
+  }
+
+  if (selected_button == PREFS_BUTTON_RESET_READING_PACE) {
+    if (is_book_ctx && book) {
+      book->RestartReadingPace();
+      app_.RequestStatusRedraw();
+    }
+    PrefsRefreshButton(PREFS_BUTTON_RESET_READING_PACE);
+    app_.MarkPrefsDirty();
     return;
   }
 

@@ -168,6 +168,11 @@ void StatusController::UpdateStatus()
   int style = app_.ts->GetStyle();
   app_.ts->SetStyle(TEXT_STYLE_BROWSER); // smaller, readable font
 
+  // "status bar: hidden" leaves its space blank (the page margins are
+  // unchanged, so pagination is too). Selection hints still show.
+  const bool bar_hidden =
+      mode == AppMode::Book && app_.prefs->hide_status_bar;
+
   const bool landscape_reflow_hud =
       current_book &&
       orientation_utils::IsLandscape(current_book->GetOrientation()) &&
@@ -185,46 +190,48 @@ void StatusController::UpdateStatus()
             screen_width, screen_height, app_.ts->GetHeight());
     app_.ts->ClearRect(0, (u16)hud_layout.clear_top, (u16)screen_width,
                        (u16)hud_layout.clear_bottom);
-    app_.ts->SetPen(hud_layout.left_margin, hud_layout.text_y);
-    app_.ts->PrintString(tmsg);
+    if (!bar_hidden) {
+      app_.ts->SetPen(hud_layout.left_margin, hud_layout.text_y);
+      app_.ts->PrintString(tmsg);
 
-    char page_msg[32] = {};
-    if (current_book && current_book->GetPageCount() > 0) {
-      snprintf(page_msg, sizeof(page_msg), "%d/%d",
-               (int)current_book->GetPosition() + 1,
-               (int)current_book->GetPageCount());
-    } else if (mode == AppMode::Opening) {
-      snprintf(page_msg, sizeof(page_msg), "%s", kOpeningStatusLabel);
-    }
-    const int page_width =
-        app_.ts->GetStringWidth(page_msg, TEXT_STYLE_BROWSER);
-    const int page_x = std::max(
-        hud_layout.left_margin,
-        screen_width - hud_layout.right_margin - page_width);
-    if (page_msg[0] != '\0') {
-      app_.ts->SetPen(page_x, hud_layout.text_y);
-      app_.ts->PrintString(page_msg);
-    }
+      char page_msg[32] = {};
+      if (current_book && current_book->GetPageCount() > 0) {
+        snprintf(page_msg, sizeof(page_msg), "%d/%d",
+                 (int)current_book->GetPosition() + 1,
+                 (int)current_book->GetPageCount());
+      } else if (mode == AppMode::Opening) {
+        snprintf(page_msg, sizeof(page_msg), "%s", kOpeningStatusLabel);
+      }
+      const int page_width =
+          app_.ts->GetStringWidth(page_msg, TEXT_STYLE_BROWSER);
+      const int page_x = std::max(
+          hud_layout.left_margin,
+          screen_width - hud_layout.right_margin - page_width);
+      if (page_msg[0] != '\0') {
+        app_.ts->SetPen(page_x, hud_layout.text_y);
+        app_.ts->PrintString(page_msg);
+      }
 
-    const int clock_width =
-        app_.ts->GetStringWidth(tmsg, TEXT_STYLE_BROWSER);
-    const int bar_start = hud_layout.left_margin + clock_width + 8;
-    const int bar_end = page_x - 8;
-    if (snapshot.has_progress && bar_end > bar_start + 8) {
-      const u16 fg_color = app_.ts->GetFgColor();
-      app_.ts->DrawRect(bar_start, hud_layout.progress_bar_y, bar_end,
-                        hud_layout.progress_bar_y +
-                            hud_layout.progress_bar_height,
-                        fg_color);
-      const int inner_width = std::max(0, bar_end - bar_start - 2);
-      const int fill_width =
-          (int)((snapshot.percent_value * inner_width) / 100.0f);
-      if (fill_width > 0) {
-        app_.ts->FillRect(bar_start + 1, hud_layout.progress_bar_y + 1,
-                          bar_start + 1 + fill_width,
+      const int clock_width =
+          app_.ts->GetStringWidth(tmsg, TEXT_STYLE_BROWSER);
+      const int bar_start = hud_layout.left_margin + clock_width + 8;
+      const int bar_end = page_x - 8;
+      if (snapshot.has_progress && bar_end > bar_start + 8) {
+        const u16 fg_color = app_.ts->GetFgColor();
+        app_.ts->DrawRect(bar_start, hud_layout.progress_bar_y, bar_end,
                           hud_layout.progress_bar_y +
-                              hud_layout.progress_bar_height - 1,
+                              hud_layout.progress_bar_height,
                           fg_color);
+        const int inner_width = std::max(0, bar_end - bar_start - 2);
+        const int fill_width =
+            (int)((snapshot.percent_value * inner_width) / 100.0f);
+        if (fill_width > 0) {
+          app_.ts->FillRect(bar_start + 1, hud_layout.progress_bar_y + 1,
+                            bar_start + 1 + fill_width,
+                            hud_layout.progress_bar_y +
+                                hud_layout.progress_bar_height - 1,
+                            fg_color);
+        }
       }
     }
     app_.ts->margin.bottom = saved_bottom_margin;
@@ -278,8 +285,10 @@ void StatusController::UpdateStatus()
     app_.ts->ClearRect(0, (u16)hud_layout.clear_top, 240,
                        (u16)hud_layout.clear_bottom);
     const int textY = hud_layout.text_y;
-    app_.ts->SetPen(8, textY);
-    app_.ts->PrintString(tmsg);
+    if (!bar_hidden) {
+      app_.ts->SetPen(8, textY);
+      app_.ts->PrintString(tmsg);
+    }
     int clockWidth = app_.ts->GetStringWidth(tmsg, TEXT_STYLE_BROWSER);
 
     u8 batt_percent = 0;
@@ -287,7 +296,8 @@ void StatusController::UpdateStatus()
     bool batt_approx = false;
     char bmsg[12] = {};
     int battWidth = 0;
-    if (battery_utils::ReadBatteryState(&batt_percent, &batt_charging,
+    if (!bar_hidden &&
+        battery_utils::ReadBatteryState(&batt_percent, &batt_charging,
                                         &batt_approx))
     {
       battery_utils::FormatBatteryString(bmsg, sizeof(bmsg), batt_percent,
@@ -349,7 +359,7 @@ void StatusController::UpdateStatus()
       app_.ts->SetPen(pX, textY);
       app_.ts->PrintString(kOpeningStatusLabel);
     }
-    else if (snapshot.has_progress)
+    else if (snapshot.has_progress && !bar_hidden)
     {
       char pmsg[32];
       snprintf(pmsg, sizeof(pmsg), "%.1f%%", snapshot.percent_value);

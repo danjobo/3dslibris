@@ -74,6 +74,9 @@ public:
   bool swapshoulder;
   bool time24h;
   bool show_time_remaining;
+  // Hides the reader's status bar (clock, battery, progress bar, time
+  // remaining). Its space stays reserved, so pagination doesn't change.
+  bool hide_status_bar;
   // Color for new highlights: the last one chosen (highlight_color_utils).
   uint8_t highlight_color;
   BrowserViewMode browser_view_mode;

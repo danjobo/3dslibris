@@ -160,6 +160,8 @@ int main() {
                         HasButton(page, PREFS_BUTTON_CHARACTERS));
       test::ExpectFalse("general preferences exclude book information",
                         HasButton(page, PREFS_BUTTON_BOOK_INFO));
+      test::ExpectFalse("general preferences exclude the pace reset",
+                        HasButton(page, PREFS_BUTTON_RESET_READING_PACE));
     }
     page.page = 1;
     test::ExpectTrue("global style controls keep font configuration",
@@ -218,6 +220,16 @@ int main() {
       for (int id : typography) {
         test::ExpectTrue("typography settings belong to reflow books",
                          HasButton(page, id) == (fixed == 0));
+      }
+      test::ExpectTrue("only reflow books have the reader page",
+                       settings::BookHasReaderPrefsPage(fixed != 0) ==
+                           (fixed == 0));
+      if (fixed == 0) {
+        page.page = 2;
+        CheckDrawablePage(page);
+        test::ExpectTrue("reader page has status bar and pace reset",
+                         HasButton(page, PREFS_BUTTON_STATUS_BAR) &&
+                         HasButton(page, PREFS_BUTTON_RESET_READING_PACE));
       }
     }
   }

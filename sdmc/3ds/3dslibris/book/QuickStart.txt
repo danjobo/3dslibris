@@ -92,7 +92,8 @@ Highlights & notes:
   change its color or delete it
 - B: undo the start mark, or leave selection mode
 - Highlights and notes are listed with your bookmarks in
-  BOOK settings > bookmarks & notes
+  BOOK settings > bookmarks & notes. Y there shows one highlight
+  color at a time (each color you've used, then everything again)
 - They are saved in `sdmc:/3ds/3dslibris/annotations/` and survive
   font size and layout changes and clearing the cache
 
@@ -289,6 +290,12 @@ MOBI notes:
   - publisher font sizes (toggle CSS font sizes, off by default)
   - format-specific options like MOBI line-wrap fix
   - reading direction toggle (Left to right / Right to left) for PDF/CBZ/XPS
+- BOOK settings, last page (EPUB, TXT and other reflowed books):
+  - status bar: hide the clock, battery, progress bar and time
+    remaining. The space stays empty, so page breaks don't change
+  - reset time remaining: forget the reading pace learned so far, e.g.
+    after flipping quickly past the front matter, and learn it again
+    from the page you're on
 - Go to page:
   - touch the slider to choose a page
   - Left/Right: move by 1 page
